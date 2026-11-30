@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Autodesk Autoloader bundle: copy the BimCheck.bundle folder to %ProgramData%\Autodesk\ApplicationPlugins\ (all users)
+     or %APPDATA%\Autodesk\ApplicationPlugins\ (one user). AutoCAD loads it on startup; nothing to NETLOAD. -->
+<ApplicationPackage SchemaVersion="1.0" Name="BIMCheck" Description="Check the open drawing against the building regulation, inside AutoCAD"
+                    AppVersion="0.1.0" Author="BIMCheck" ProductType="Application" AutodeskProduct="AutoCAD"
+                    ProductCode="{3C5D1B7A-0F52-4C6E-8B4B-6F2A9D1E7C30}" UpgradeCode="{9A41E2D8-7B36-4E0F-A5C1-2D8F6B0E4A17}">
+  <CompanyDetails Name="BIMCheck" />
+
+  <!-- AutoCAD 2021 - 2024 (.NET Framework 4.8) -->
+  <Components>
+    <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R24.0" SeriesMax="R24.3" />
+    <ComponentEntry AppName="BimCheck" Version="0.1.0" ModuleName="./Contents/net48/BimCheck.AutoCad.dll"
+                    AppDescription="BIMCheck regulation check" AppType=".NET" LoadOnAutoCADStartup="True" LoadOnCommandInvocation="False">
+      <Commands GroupName="BIMCHECK">
+        <Command Local="BIMCHECK" Global="BIMCHECK" />
+        <Command Local="BIMCHECKPANEL" Global="BIMCHECKPANEL" />
+        <Command Local="BIMCHECKAUTO" Global="BIMCHECKAUTO" />
+        <Command Local="BIMCHECKEXPORT" Global="BIMCHECKEXPORT" />
+      </Commands>
+    </ComponentEntry>
+  </Components>
+
+  <!-- AutoCAD 2025 - 2026 (.NET 8) -->
+  <Components>
+    <RuntimeRequirements OS="Win64" Platform="AutoCAD*" SeriesMin="R25.0" SeriesMax="R25.1" />
+    <ComponentEntry AppName="BimCheck" Version="0.1.0" ModuleName="./Contents/net8.0-windows/BimCheck.AutoCad.dll"
+                    AppDescription="BIMCheck regulation check" AppType=".NET" LoadOnAutoCADStartup="True" LoadOnCommandInvocation="False">
+      <Commands GroupName="BIMCHECK">
+        <Command Local="BIMCHECK" Global="BIMCHECK" />
+        <Command Local="BIMCHECKPANEL" Global="BIMCHECKPANEL" />
+        <Command Local="BIMCHECKAUTO" Global="BIMCHECKAUTO" />
+        <Command Local="BIMCHECKEXPORT" Global="BIMCHECKEXPORT" />
+      </Commands>
+    </ComponentEntry>
+  </Components>
+</ApplicationPackage>

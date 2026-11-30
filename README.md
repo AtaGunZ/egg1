@@ -148,7 +148,8 @@ This is an **MVP**. It works end-to-end on the two sample IFCs, but:
 
 ## Roadmap
 
-- [ ] Native Revit / AutoCAD add-ins that zoom the CAD view to the failing element
+- [x] AutoCAD plugin: docked panel, zoom to the failing objects, re-check on save (first build, see [`plugin/autocad`](plugin/autocad/README.md))
+- [ ] Native Revit add-in that zooms the CAD view to the failing element
 - [ ] More regulations, with an LLM-assisted rule-extraction step
 - [ ] Better room detection from DWG (closing partitions from door and wall symbols)
 - [ ] Ramps, lift cars and roof overhangs as first-class elements, to unlock more rules

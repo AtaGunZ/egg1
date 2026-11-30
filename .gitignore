@@ -7,3 +7,8 @@ __pycache__/
 .claude/
 # municipality-supplied drawings: third-party data, keep out of the repo unless cleared for sharing
 samples/*.dwg
+
+# .NET build output
+plugin/autocad/bin/
+plugin/autocad/obj/
+plugin/autocad/dist/

@@ -1,0 +1,8 @@
+# What the engine needs when it is driven by the AutoCAD plugin (no IFC reader, no Node.js).
+ezdxf
+shapely
+numpy
+fastapi
+uvicorn[standard]
+python-multipart
+pymupdf

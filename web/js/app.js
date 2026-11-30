@@ -11,6 +11,10 @@ const S = { pid: null, project: null, bm: null, dm: null, ws: null, glbVersion: 
 let viewer, tools, review, settings, drawing, queue = Promise.resolve();
 const tab = { cur: '3d' };
 
+// Embedded in the AutoCAD panel (WebView2): the drawing itself is the viewer, so selecting a finding zooms AutoCAD to its objects.
+const HOST = window.chrome?.webview ? { post: m => window.chrome.webview.postMessage(m) } : null;
+if (HOST) document.body.classList.add('host');
+
 // ================================================================================================ overlay / progress
 const overlay = {
   show(msg, frac, sub) {
@@ -276,6 +280,13 @@ function onWsEvent(ev) {
 // ================================================================================================ review <-> viewer
 function onSelectFinding(f, opt = {}) {
   hidePopover();
+  if (HOST) {
+    if (f && opt.fly !== false) {
+      if (f.element_handles?.length) HOST.post({ type: 'zoom', handles: f.element_handles });
+      else toast('Not tied to specific objects', 'This finding is about the drawing as a whole, so there is nothing to zoom to.', 'info', 4000);
+    }
+    return;
+  }
   if (!f) { viewer.clearFocus(); drawing.show(null); updateHint(); return; }
   const hasGuids = (f.element_guids || []).length || (f.highlight || []).length;
   const drawingOnly = f.source === 'drawing_model' && !hasGuids;

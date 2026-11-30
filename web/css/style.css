@@ -243,3 +243,9 @@ blockquote.ruletext{margin:4px 0 12px;padding:6px 12px;border-left:3px solid #35
 #modalBody h4{margin:14px 0 6px}
 .pdfpage{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff;margin:4px 0}.pdfpage img{display:block;width:100%;height:auto}
 #modal{max-width:min(980px,94vw)}
+
+/* Embedded in AutoCAD (body.host, set by app.js when running inside the WebView2 panel): findings list + detail only */
+body.host #stage, body.host #vsplit { display: none !important; }
+body.host #side { width: 100% !important; max-width: none; min-width: 0; }
+body.host #topActions label.btn, body.host #topActions #btnHelp, body.host .brand { display: none; }
+body.host #topbar { padding-left: 10px; }

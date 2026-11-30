@@ -243,11 +243,11 @@ def extract_parcel(scene: Scene, views: list[dict], roles: dict[str, str], unit_
                 lab = vocab.parse_area_text(t["text"]) or vocab.parse_number(t["text"].split(":")[-1])
         score = len(lines)
         if best is None or score > best[0]:
-            best = (score, v, cand, polys, f, lab, len(lines))
+            best = (score, v, cand, polys, f, lab, len(lines), handles_of(ents))
     if best is None:
         warnings.append("parcel: no closed boundary could be reconstructed from parcel-layer linework")
         return None
-    _, v, cand, polys, f, lab, nl = best
+    _, v, cand, polys, f, lab, nl, hds = best
     cand = _clean(cand.simplify(0.0))
     pts = list(cand.exterior.coords)[:-1]
     if not cand.exterior.is_ccw:
@@ -256,7 +256,7 @@ def extract_parcel(scene: Scene, views: list[dict], roles: dict[str, str], unit_
     poly_m = Polygon(_metric(pts, f))
     area = poly_m.area
     out = {"polygon": _metric(pts, f), "area": round(area, 2), "layer": "/".join(sorted({n for n in roles if roles[n] == "parcel"})), "view_id": v["id"],
-           "source": "polyline", "extra": {"labelled_area": lab, "reconstructed_from_lines": nl, "method": "extended-line polygonize",
+           "source": "polyline", "handles": hds, "extra": {"labelled_area": lab, "reconstructed_from_lines": nl, "method": "extended-line polygonize",
                                            "edge_lengths_m": [round(math.dist(pts[i], pts[(i + 1) % len(pts)]) * f, 2) for i in range(len(pts))],
                                            "setback_polygon": None, "coordinate_frame": "view metric frame (drawing coords x unit_scale x view scale_factor)"}}
     if len(polys) > 1:
@@ -270,6 +270,22 @@ def extract_parcel(scene: Scene, views: list[dict], roles: dict[str, str], unit_
         warnings.append("parcel: no labelled area text found for cross-check")
     out["extra"]["confidence"] = 0.8 if lab and abs(lab - area) / lab <= 0.03 else 0.5
     return out
+
+
+# ------------------------------------------------------------------------------------------------ handles
+MAX_HANDLES = 400
+
+
+def handles_of(items) -> list[str]:
+    """Unique CAD object handles ("hd") of entities, in first-seen order, capped. Empty for files that carry none (DWG via LibreDWG)."""
+    seen: dict[str, None] = {}
+    for e in items:
+        h = e.get("hd") if isinstance(e, dict) else None
+        if h and h not in seen:
+            seen[h] = None
+            if len(seen) >= MAX_HANDLES:
+                break
+    return list(seen)
 
 
 # ------------------------------------------------------------------------------------------------ footprint
@@ -322,7 +338,11 @@ def extract_footprint(scene: Scene, view: dict, roles: dict[str, str], f: float,
         pts = pts[::-1]
     area = Polygon(_metric(pts, f)).area
     inside = sum(l.length for l in lines if solid.buffer(0.3 / f).contains(l)) / max(sum(l.length for l in lines), 1e-9)
-    return {"polygon": _metric(pts, f), "area": round(area, 2), "view_id": view["id"], "confidence": round(min(0.75, 0.25 + 0.5 * inside), 2),
+    names = _boundary_names(roles, glazing)
+    bx0, by0, bx1, by1 = solid.bounds
+    fp_ents = [e for e in scene.ents if e.get("view") == view["id"] and e["layer"] in names and e["t"] in ("LINE", "POLY") and not e.get("blk")
+               and e["bb"][0] >= bx0 - 1e-6 and e["bb"][1] >= by0 - 1e-6 and e["bb"][2] <= bx1 + 1e-6 and e["bb"][3] <= by1 + 1e-6]
+    return {"polygon": _metric(pts, f), "area": round(area, 2), "view_id": view["id"], "handles": handles_of(fp_ents), "confidence": round(min(0.75, 0.25 + 0.5 * inside), 2),
             "extra": {"method": "closing (1 m) of wall/column/plaster linework, outer ring; includes projecting balconies/columns drawn on those layers",
                       "layers": sorted(_boundary_names(roles, glazing))}}
 
@@ -349,7 +369,8 @@ def _room_label_pairs(scene: Scene, view_id: str) -> list[dict]:
                 d = math.hypot(dx, dy)
                 if best is None or d < best[0]:
                     best = (d, a, val)
-        out.append({"name": s, "pos": t["pos"], "h": h, "area_text": best[1]["text"] if best else None, "labelled": best[2] if best else None})
+        out.append({"name": s, "pos": t["pos"], "h": h, "area_text": best[1]["text"] if best else None, "labelled": best[2] if best else None,
+                    "handles": handles_of([t] + ([best[1]] if best else []))})
     # de-duplicate identical label at identical place
     seen, res = set(), []
     for o in out:
@@ -401,7 +422,7 @@ def extract_rooms(scene: Scene, view: dict, roles: dict[str, str], f: float, cou
         else:
             counter[0] += 1
             rooms.append({"id": f"r{counter[0]}", "view_id": view["id"], "name": lb["name"], "usage": vocab.usage_from_name(lb["name"]) or "other",
-                          "polygon": None, "area": None, "labelled_area": lb["labelled"], "min_width": None, "label_point": _metric([lb["pos"]], f)[0],
+                          "polygon": None, "area": None, "labelled_area": lb["labelled"], "min_width": None, "handles": lb["handles"], "label_point": _metric([lb["pos"]], f)[0],
                           "confidence": 0.1, "extra": {"note": "no enclosed polygon found for this label"}})
     for i, lbs in assign.items():
         c = comps[i]
@@ -447,7 +468,7 @@ def _mk_room(view, lb, poly, f, counter, conf, note):
     else:
         c = conf * 0.8
     r = {"id": f"r{counter[0]}", "view_id": view["id"], "name": lb["name"], "usage": vocab.usage_from_name(lb["name"]) or "other", "polygon": _metric(pts, f),
-         "area": round(area, 2), "labelled_area": lab, "min_width": round(short, 2) if short else None,
+         "area": round(area, 2), "labelled_area": lab, "min_width": round(short, 2) if short else None, "handles": lb["handles"],
          "label_point": _metric([lb["pos"]], f)[0], "confidence": round(c, 2), "extra": {"note": note}}
     if lab and abs(area - lab) / lab > 0.1:
         r["extra"]["area_mismatch"] = f"computed {area:.2f} vs labelled {lab:.2f}"

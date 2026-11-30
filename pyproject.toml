@@ -5,8 +5,9 @@ description = "Regulation compliance checker for IFC/DWG building models"
 requires-python = ">=3.10"
 dependencies = ["ifcopenshell", "ezdxf", "shapely", "numpy", "fastapi", "uvicorn[standard]", "python-multipart", "pymupdf"]
 [project.optional-dependencies]
-dev = ["pytest", "httpx"]
+dev = ["pytest", "httpx", "trimesh"]
 [tool.setuptools.packages.find]
 include = ["bimcheck*"]
 [tool.pytest.ini_options]
 testpaths = ["tests", "bimcheck"]
+markers = ["slow: reads the sample DWG files (several seconds)"]

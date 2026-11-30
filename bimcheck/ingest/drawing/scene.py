@@ -35,10 +35,11 @@ def build_scene(raw: RawDrawing, expand_blocks: bool = True) -> Scene:
             for a in e.get("attribs", []):
                 if a.get("text"):
                     texts.append({"t": "TEXT", "layer": e["layer"], "text": a["text"], "pos": a["pos"], "h": 0.0, "rot": 0.0, "mtext": False,
-                                  "tag": a.get("tag"), "from_attrib": True})
+                                  "tag": a.get("tag"), "from_attrib": True, "hd": e.get("hd")})
             if expand_blocks and e["name"] not in skip_blocks:
                 for x in geom.expand_insert(e, raw.blocks, raw.block_base):
                     x["ins_name"] = e["name"]
+                    x["hd"] = e.get("hd")  # block content is addressed by the INSERT's handle
                     if x["t"] == "TEXT":
                         texts.append(x)
                     else:

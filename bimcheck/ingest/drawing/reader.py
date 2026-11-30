@@ -208,6 +208,13 @@ def _chain(parts: list[list[tuple[float, float]]]) -> list[tuple[float, float]]:
 
 
 def _norm_dwg_entity(e: dict) -> dict | None:
+    n = _norm_dwg_entity_core(e)
+    if n is not None and e.get("handle") and isinstance(e["handle"], str):
+        n["hd"] = e["handle"]  # only the AutoCAD plugin export carries string handles
+    return n
+
+
+def _norm_dwg_entity_core(e: dict) -> dict | None:
     t = e.get("type")
     layer = e.get("layer", "0")
     if t == "LINE":
@@ -289,6 +296,20 @@ def load_dwg(path: str | os.PathLike, cache_dir: Path | None = None) -> RawDrawi
     jp = run_bridge(path, cache_dir)
     with open(jp, "r", encoding="utf-8") as f:
         d = json.load(f)
+    return _raw_from_bridge(d, "dwg", os.path.basename(str(path)))
+
+
+def load_cad_export(path: str | os.PathLike) -> RawDrawing:
+    """Live export written by the AutoCAD plugin (same JSON shape as the DWG bridge, plus a string `handle` per entity)."""
+    with open(path, "r", encoding="utf-8-sig") as f:
+        d = json.load(f)
+    if not isinstance(d, dict) or "modelspace" not in d or "layers" not in d:
+        raise ValueError("not a BIMCheck CAD export (expected 'modelspace' and 'layers')")
+    name = d.get("drawing_name") or os.path.basename(str(path))
+    return _raw_from_bridge(d, "dwg", name)
+
+
+def _raw_from_bridge(d: dict, kind: str, file: str) -> RawDrawing:
     counts: dict[str, int] = {}
     ents: list[dict] = []
     for e in d["modelspace"]:
@@ -298,7 +319,6 @@ def load_dwg(path: str | os.PathLike, cache_dir: Path | None = None) -> RawDrawi
             ents.append(n)
     blocks: dict[str, list[dict]] = {}
     base: dict[str, tuple[float, float]] = {}
-    nblk = 0
     for name, b in d["blocks"].items():
         lst = []
         for e in b["entities"]:
@@ -307,10 +327,8 @@ def load_dwg(path: str | os.PathLike, cache_dir: Path | None = None) -> RawDrawi
                 lst.append(n)
         blocks[name] = lst
         base[name] = _p2(b.get("base") or [0, 0])
-        if not name.startswith("*"):
-            nblk += len(b["entities"])
     layers = [{"name": l["name"], "color": l.get("color"), "frozen": l.get("frozen", False), "off": l.get("off", False)} for l in d["layers"]]
-    rd = RawDrawing(kind="dwg", file=os.path.basename(str(path)), version=d.get("dwg_version"), header=d.get("header", {}), layers=layers,
+    rd = RawDrawing(kind=kind, file=file, version=d.get("dwg_version"), header=d.get("header", {}), layers=layers,
                     blocks=blocks, block_base=base, entities=ents, raw_type_counts=counts)
     rd.total_entity_count = len(d["modelspace"]) + sum(len(b["entities"]) for b in d["blocks"].values())
     return rd
@@ -319,7 +337,17 @@ def load_dwg(path: str | os.PathLike, cache_dir: Path | None = None) -> RawDrawi
 # ----------------------------------------------------------------------------------------------------------------
 # DXF (ezdxf)
 # ----------------------------------------------------------------------------------------------------------------
-def _norm_dxf_entity(e) -> dict | None:  # pragma: no cover - exercised by DXF tests
+def _norm_dxf_entity(e) -> dict | None:
+    n = _norm_dxf_entity_core(e)
+    if n is not None:
+        try:
+            n["hd"] = e.dxf.handle
+        except Exception:  # noqa: BLE001
+            pass
+    return n
+
+
+def _norm_dxf_entity_core(e) -> dict | None:  # pragma: no cover - exercised by DXF tests
     t = e.dxftype()
     layer = e.dxf.layer if e.dxf.hasattr("layer") else "0"
     try:
@@ -465,4 +493,6 @@ def load_drawing(path: str | os.PathLike, cache_dir: Path | None = None) -> RawD
         return load_dwg(path, cache_dir)
     if ext == ".dxf":
         return load_dxf(path)
+    if ext == ".json":
+        return load_cad_export(path)
     raise ValueError(f"unsupported drawing type: {ext}")

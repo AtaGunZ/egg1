@@ -427,7 +427,7 @@ def create_app(data_dir: str | Path | None = None, backend: Backend | None = Non
         async with lock_for(pid):
             await set_status(p, "uploading", "Receiving drawing…")
             try:
-                src = await receive_upload(p, file, {".dwg": None, ".dxf": None})
+                src = await receive_upload(p, file, {".dwg": None, ".dxf": None, ".json": None})
             except HTTPException:
                 await set_status(p, "idle")
                 raise
@@ -448,7 +448,7 @@ def create_app(data_dir: str | Path | None = None, backend: Backend | None = Non
     async def put_layer_roles(pid: str, body: dict = Body(...)):
         p = proj_or_404(pid)
         p.save("layer_roles.json", body)
-        ups = sorted(p.uploads.glob("*.dwg")) + sorted(p.uploads.glob("*.dxf"))
+        ups = sorted(p.uploads.glob("*.dwg")) + sorted(p.uploads.glob("*.dxf")) + sorted(p.uploads.glob("*.json"))
         name = (p.state().get("drawing") or {}).get("file")
         src = next((u for u in ups if u.name == re.sub(r"[^\w.\- ]", "_", name or "")), None)
         if not src:

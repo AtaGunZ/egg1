@@ -90,7 +90,7 @@ def _complete(f: dict) -> dict:
                 "status": "review", "severity": "info", "message_en": "", "message_tr": "", "measured": None, "required": None,
                 "review_reason": None, "review_hint": None, "element_guids": [], "storey_id": None, "storey_name": None,
                 "highlight": [], "anchor": None, "dimensions": [], "regulation_excerpt": None,
-                "source": "building_model", "view_id": None}
+                "source": "building_model", "view_id": None, "element_handles": []}
     for k, v in defaults.items():
         f.setdefault(k, v)
     return f
@@ -142,6 +142,7 @@ def run_check(building_model: dict | None, drawing_model: dict | None, context: 
             errors.append(f"rule {rid} crashed: {type(e).__name__}: {e}{where}")
 
     _unique_ids(findings)
+    _attach_handles(findings, drawing_model)
     counts = {"violation": 0, "review": 0, "pass": 0, "not_applicable": 0}
     for f in findings:
         counts[f["status"]] = counts.get(f["status"], 0) + 1
@@ -150,6 +151,30 @@ def run_check(building_model: dict | None, drawing_model: dict | None, context: 
     if use is not None:
         summary["building_use"] = {"value": use, "inferred": use_inferred}
     return {"schema_version": SCHEMA_VERSION, "summary": summary, "findings": findings}
+
+
+def _attach_handles(findings: list[dict], drawing_model: dict | None) -> None:
+    """Fill `element_handles` (CAD object handles, e.g. from the AutoCAD plugin) so a host CAD can zoom to / mark the offending
+    objects. Rooms are addressed by their `dm:<id>` guid, parcel/site rules by the parcel + building outline."""
+    if not drawing_model:
+        return
+    rooms = {f"dm:{r.get('id')}": (r.get("handles") or []) for r in drawing_model.get("rooms") or []}
+    parcel = (drawing_model.get("parcel") or {}).get("handles") or []
+    fp = (drawing_model.get("footprint") or {}).get("handles") or []
+    if not (parcel or fp or any(rooms.values())):
+        return
+    for f in findings:
+        if f.get("status") == "not_applicable":
+            continue
+        hs: list[str] = []
+        for g in f.get("element_guids") or []:
+            hs += rooms.get(g, [])
+        key = f["id"].split(":", 1)[-1].split("#")[0]
+        if key.startswith("dm:"):
+            hs += rooms.get(key, [])
+        if key.startswith("parcel") or f.get("source") == "parcel_context":
+            hs += parcel + fp
+        f["element_handles"] = list(dict.fromkeys(hs))
 
 
 def _evaluate_rule(env: Env) -> list[dict]:

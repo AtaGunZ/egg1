@@ -14,3 +14,12 @@
   `hava_maniasi` (false disables the 2.40 m exception of KBB-28-4), `override[rule].tolerance`.
 * Extra custom id implemented (not in catalogue yet): `drawing_area_mismatch` (labelled vs computed room area).
 * Findings may carry `extra` (dict) with check-specific details (e.g. `parts`, `edge_class`, `footprint_source`).
+
+## AutoCAD plugin interchange (handles)
+* **CAD export** (`*.json`, accepted by `POST /api/projects/{id}/drawing` and `extract_drawing_model`): the DWG-bridge JSON shape
+  (`bridge_version`, `header`, `layers`, `blocks`, `modelspace`, entities named like LibreDWG: `LINE.startPoint/endPoint`, `LWPOLYLINE.vertices[x,y,bulge]`, ...)
+  plus optional `drawing_name` and a **string `handle`** on every entity (AutoCAD `Handle.ToString()`). Written by the plugin from the open drawing, in drawing units.
+* **DrawingModel**: `parcel`, `footprint`, `rooms[]`, `walls[]`, `doors[]`, `windows[]`, `stairs[]` gain `handles: [str]` (empty for DWG read via LibreDWG).
+  Block content is addressed by the handle of its INSERT. Lists are capped at 400 handles.
+* **Findings**: new `element_handles: [str]` (empty when the source has no handles). Room findings (`rule:dm:<room>`) get the room's label/area text handles;
+  parcel/site findings get the parcel and building-outline handles. A host CAD can zoom to and mark these objects.

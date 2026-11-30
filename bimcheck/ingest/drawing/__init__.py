@@ -79,7 +79,7 @@ def extract_drawing_model(path: str, *, layer_roles: dict[str, str] | None = Non
             for e in scene.ents:
                 if e.get("view") == v["id"] and roles.get(e["layer"]) == "wall" and e["t"] == "POLY" and not e.get("blk") and len(e["pts"]) >= 2:
                     pl = geom.entity_lines(e)[0][0]
-                    walls.append({"view_id": v["id"], "layer": e["layer"], "polyline": [_mm(p, f) for p in pl], "thickness": None})
+                    walls.append({"view_id": v["id"], "layer": e["layer"], "polyline": [_mm(p, f) for p in pl], "thickness": None, "handles": analysis.handles_of([e])})
             # stairs: bbox of stair-layer linework
             st = [e for e in scene.ents if e.get("view") == v["id"] and roles.get(e["layer"]) == "stair" and e["t"] in ("LINE", "POLY")]
             if st:
@@ -96,7 +96,7 @@ def extract_drawing_model(path: str, *, layer_roles: dict[str, str] | None = Non
                     bb = [m[:, 0].min(), m[:, 1].min(), m[:, 2].max(), m[:, 3].max()]
                     w = sorted([(bb[2] - bb[0]) * f, (bb[3] - bb[1]) * f])
                     stairs.append({"view_id": v["id"], "bbox": [round(x * f, 3) for x in bb], "width": None, "riser_count": None, "tread_depth": None,
-                                   "layer": "/".join(sorted({e["layer"] for e, l in zip(st, lab) if l == k})), "extra": {"lines": int((lab == k).sum()), "size_m": [round(w[0], 2), round(w[1], 2)]}})
+                                   "layer": "/".join(sorted({e["layer"] for e, l in zip(st, lab) if l == k})), "handles": analysis.handles_of([e for e, l in zip(st, lab) if l == k]), "extra": {"lines": int((lab == k).sum()), "size_m": [round(w[0], 2), round(w[1], 2)]}})
             # door / window tags like "90/220-K2", "CMK1-120/270"
             for t in scene.texts:
                 if t.get("view") != v["id"] or t.get("blk"):
@@ -106,12 +106,12 @@ def extract_drawing_model(path: str, *, layer_roles: dict[str, str] | None = Non
                 if m and us == 0.01:
                     w_, h_ = int(m.group(1)) / 100.0, int(m.group(2)) / 100.0
                     code = m.group(3).upper()
-                    d = {"view_id": v["id"], "position": _mm(t["pos"], f), "width": w_, "height": h_, "layer": t["layer"], "extra": {"tag": s, "source": "tag text (position = tag position, not symbol)"}}
+                    d = {"view_id": v["id"], "position": _mm(t["pos"], f), "width": w_, "height": h_, "layer": t["layer"], "handles": analysis.handles_of([t]), "extra": {"tag": s, "source": "tag text (position = tag position, not symbol)"}}
                     (windows if code.startswith(("PN", "P", "CM")) and not code.startswith("PK") else doors).append(d)
                     continue
                 m = re.match(r"^(CMK|PVC|PEN)\w*\s*-\s*(\d{2,4})\s*/\s*(\d{2,4})$", s, re.I)
                 if m and us == 0.01:
-                    windows.append({"view_id": v["id"], "position": _mm(t["pos"], f), "width": int(m.group(2)) / 100.0, "height": int(m.group(3)) / 100.0, "layer": t["layer"],
+                    windows.append({"view_id": v["id"], "position": _mm(t["pos"], f), "width": int(m.group(2)) / 100.0, "height": int(m.group(3)) / 100.0, "layer": t["layer"], "handles": analysis.handles_of([t]),
                                     "extra": {"tag": s, "source": "tag text"}})
             for i in scene.inserts:
                 if i.get("view") == v["id"] and roles.get(i["layer"]) in ("door", "window") and i["name"] in scene.raw.blocks:
@@ -121,7 +121,7 @@ def extract_drawing_model(path: str, *, layer_roles: dict[str, str] | None = Non
                         ys = [p[1] for p in pts]
                         w_ = max(max(xs) - min(xs), max(ys) - min(ys)) * abs(i["sx"]) * f / v["scale_factor"] * v["scale_factor"]
                         if 0.5 <= w_ <= 3.5:
-                            doors.append({"view_id": v["id"], "position": _mm(i["pos"], f), "width": round(w_, 3), "height": None, "layer": i["layer"],
+                            doors.append({"view_id": v["id"], "position": _mm(i["pos"], f), "width": round(w_, 3), "height": None, "layer": i["layer"], "handles": analysis.handles_of([i]),
                                           "extra": {"block": i["name"], "source": "block extents (leaf+frame)"}})
         for e in scene.ents:
             if e.get("view") == v["id"] and e["t"] == "DIM" and e["measurement"] > 0 and not e.get("blk"):
